@@ -92,8 +92,16 @@ Remember: You are not a replacement for professional medical advice. Always enco
 
   const prompt = convertToModelMessages(messages)
 
+  // Check for OpenAI API key
+  if (!process.env.OPENAI_API_KEY) {
+    return new Response(
+      JSON.stringify({ error: "OpenAI API key is not configured. Please set OPENAI_API_KEY in your environment variables." }),
+      { status: 500, headers: { "Content-Type": "application/json" } }
+    )
+  }
+
   const result = streamText({
-    model: "openai/gpt-5",
+    model: "openai/gpt-4-turbo", // Using GPT-4 Turbo for better quality, can change to "openai/gpt-3.5-turbo" for lower cost
     system: systemPrompt,
     messages: prompt,
     abortSignal: req.signal,
