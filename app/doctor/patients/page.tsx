@@ -1,84 +1,113 @@
-import { getSupabaseServerClient } from "@/lib/supabase/server"
+"use client"
+
+import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Plus, User, Mail, Calendar } from "lucide-react"
-import Link from "next/link"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Label } from "@/components/ui/label"
+import { User } from "lucide-react"
+import { getSupabaseBrowserClient } from "@/lib/supabase/client"
 
-export default async function PatientsPage() {
-  const supabase = await getSupabaseServerClient()
+interface Patient {
+  id: string
+  full_name: string
+  email: string
+  date_of_birth?: string
+}
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+export default function PatientsPage() {
+  const [patients, setPatients] = useState<Patient[]>([])
+  const [selectedPatientId, setSelectedPatientId] = useState<string>("")
+  const [loading, setLoading] = useState(true)
+  const router = useRouter()
 
-  const { data: patients } = await supabase
-    .from("patients")
-    .select("*")
-    .eq("doctor_id", user!.id)
-    .order("created_at", { ascending: false })
+  useEffect(() => {
+    const fetchPatients = async () => {
+      const supabase = getSupabaseBrowserClient()
+      const {
+        data: { user },
+      } = await supabase.auth.getUser()
+
+      if (!user) return
+
+      // Get all patients who have signed up (RLS policies will filter based on access)
+      const { data } = await supabase
+        .from("patients")
+        .select("id, full_name, email, date_of_birth")
+        .order("full_name")
+
+      if (data) {
+        setPatients(data)
+      }
+      setLoading(false)
+    }
+
+    fetchPatients()
+  }, [])
+
+  const handlePatientSelect = (patientId: string) => {
+    if (patientId) {
+      router.push(`/doctor/patients/${patientId}`)
+    }
+  }
 
   return (
     <div className="p-8">
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <h1 className="text-3xl font-bold">Patients</h1>
-          <p className="text-muted-foreground mt-1">Manage your patient records</p>
-        </div>
-        <Button asChild>
-          <Link href="/doctor/patients/new">
-            <Plus className="w-4 h-4 mr-2" />
-            Add Patient
-          </Link>
-        </Button>
+      <div className="mb-8">
+        <h1 className="text-3xl font-bold">Patients</h1>
+        <p className="text-muted-foreground mt-1">Select a patient who has signed up to view their records</p>
       </div>
 
-      {patients && patients.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {patients.map((patient) => (
-            <Card key={patient.id} className="hover:shadow-md transition-shadow">
-              <CardHeader>
-                <div className="flex items-start justify-between">
-                  <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center">
-                    <User className="w-6 h-6 text-primary" />
-                  </div>
-                  <Link href={`/doctor/patients/${patient.id}`}>
-                    <Button variant="ghost" size="sm">
-                      View
-                    </Button>
-                  </Link>
-                </div>
-                <CardTitle className="mt-2">{patient.full_name}</CardTitle>
-                <CardDescription>{patient.date_of_birth ? `DOB: ${patient.date_of_birth}` : "No DOB"}</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-2 text-sm">
-                  <div className="flex items-center gap-2 text-muted-foreground">
-                    <Mail className="w-4 h-4" />
-                    {patient.email}
-                  </div>
-                  <div className="flex items-center gap-2 text-muted-foreground">
-                    <Calendar className="w-4 h-4" />
-                    Patient since {new Date(patient.created_at).toLocaleDateString()}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      ) : (
-        <Card>
+      {loading ? (
+        <Card className="max-w-2xl">
+          <CardContent className="flex items-center justify-center py-8">
+            <p className="text-muted-foreground">Loading patients...</p>
+          </CardContent>
+        </Card>
+      ) : patients.length === 0 ? (
+        <Card className="max-w-2xl">
           <CardContent className="flex flex-col items-center justify-center py-12">
-            <div className="w-16 h-16 rounded-full bg-secondary flex items-center justify-center mb-4">
-              <User className="w-8 h-8 text-muted-foreground" />
+            <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mb-4">
+              <User className="w-8 h-8 text-primary" />
             </div>
-            <h3 className="text-lg font-medium mb-2">No patients yet</h3>
-            <p className="text-muted-foreground text-center mb-4">Get started by adding your first patient</p>
-            <Button asChild>
-              <Link href="/doctor/patients/new">
-                <Plus className="w-4 h-4 mr-2" />
-                Add Your First Patient
-              </Link>
-            </Button>
+            <h3 className="text-lg font-medium mb-2">No patients found</h3>
+            <p className="text-muted-foreground text-center mb-6">
+              Patients need to sign up first. Once they create an account, they will appear here.
+            </p>
+          </CardContent>
+        </Card>
+      ) : (
+        <Card className="max-w-2xl">
+          <CardHeader>
+            <CardTitle>Select Patient</CardTitle>
+            <CardDescription>Choose a patient from the dropdown to view their details and records</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="patient-select">Patient</Label>
+                <Select value={selectedPatientId} onValueChange={handlePatientSelect}>
+                  <SelectTrigger id="patient-select" className="w-full">
+                    <SelectValue placeholder="Select a patient to view their records" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {patients.map((patient) => (
+                      <SelectItem key={patient.id} value={patient.id}>
+                        {patient.full_name} {patient.email ? `(${patient.email})` : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              {selectedPatientId && (
+                <div className="pt-4 border-t">
+                  <Button onClick={() => handlePatientSelect(selectedPatientId)} className="w-full">
+                    View Patient Details
+                  </Button>
+                </div>
+              )}
+            </div>
           </CardContent>
         </Card>
       )}

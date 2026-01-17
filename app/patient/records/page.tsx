@@ -11,11 +11,24 @@ export default async function RecordsPage() {
     data: { user },
   } = await supabase.auth.getUser()
 
-  const { data: notes } = await supabase
-    .from("clinical_notes")
-    .select("*, doctors(full_name)")
+  // Get notes through appointments
+  // First get appointment IDs for this patient
+  const { data: patientAppointments } = await supabase
+    .from("appointments")
+    .select("id")
     .eq("patient_id", user!.id)
-    .order("created_at", { ascending: false })
+
+  const appointmentIds = patientAppointments?.map((apt) => apt.id) || []
+
+  let notes = null
+  if (appointmentIds.length > 0) {
+    const { data } = await supabase
+      .from("clinical_notes")
+      .select("*, appointments!inner(doctor_id, doctors(full_name, specialty))")
+      .in("appointment_id", appointmentIds)
+      .order("created_at", { ascending: false })
+    notes = data
+  }
 
   return (
     <div className="p-8">
@@ -35,10 +48,12 @@ export default async function RecordsPage() {
                       <FileText className="w-6 h-6 text-primary" />
                     </div>
                     <div>
-                      <CardTitle>{note.title}</CardTitle>
+                      <CardTitle>Clinical Note</CardTitle>
                       <CardDescription>
-                        Dr. {(note.doctors as { full_name: string })?.full_name} •{" "}
+                        Dr. {(note.appointments as { doctors: { full_name: string; specialty: string | null } })?.doctors?.full_name || "Unknown"} •{" "}
                         {new Date(note.created_at).toLocaleDateString()}
+                        {" • "}
+                        <span className="capitalize">{note.status}</span>
                       </CardDescription>
                     </div>
                   </div>
@@ -50,7 +65,9 @@ export default async function RecordsPage() {
                 </div>
               </CardHeader>
               <CardContent>
-                <p className="text-muted-foreground line-clamp-2">{note.content}</p>
+                <p className="text-muted-foreground line-clamp-2">
+                  {note.patient_summary || note.draft_notes || "No summary available"}
+                </p>
               </CardContent>
             </Card>
           ))}

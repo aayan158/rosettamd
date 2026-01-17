@@ -67,8 +67,27 @@ export default function NewPatientPage() {
       }
 
       if (authData.user) {
-        router.push("/doctor/patients")
-        router.refresh()
+        // Create an initial appointment to establish the doctor-patient relationship
+        // This ensures the patient shows up in the doctor's patient list
+        const { error: appointmentError } = await supabase.from("appointments").insert({
+          doctor_id: user.id,
+          patient_id: authData.user.id,
+          appointment_date: new Date().toISOString(), // Set to current time as placeholder
+          status: "scheduled",
+        })
+
+        if (appointmentError) {
+          console.error("Error creating initial appointment:", appointmentError)
+          setError(`Patient created but failed to create initial appointment: ${appointmentError.message}`)
+          setLoading(false)
+          return
+        }
+
+        // Only navigate if everything succeeded
+        window.location.href = "/doctor/patients"
+      } else {
+        setError("Failed to create patient account")
+        setLoading(false)
       }
     } catch (err) {
       setError("An unexpected error occurred")

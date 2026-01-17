@@ -1,7 +1,7 @@
 import { getSupabaseServerClient } from "@/lib/supabase/server"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Plus, FileText } from "lucide-react"
+import { Plus, FileText, Sparkles } from "lucide-react"
 import Link from "next/link"
 
 export default async function NotesPage() {
@@ -11,11 +11,23 @@ export default async function NotesPage() {
     data: { user },
   } = await supabase.auth.getUser()
 
-  const { data: notes } = await supabase
-    .from("clinical_notes")
-    .select("*, patients(full_name)")
+  // Get notes through appointments
+  const { data: appointments } = await supabase
+    .from("appointments")
+    .select("id")
     .eq("doctor_id", user!.id)
-    .order("created_at", { ascending: false })
+
+  const appointmentIds = appointments?.map((apt) => apt.id) || []
+
+  let notes = null
+  if (appointmentIds.length > 0) {
+    const { data } = await supabase
+      .from("clinical_notes")
+      .select("*, appointments(patient_id, patients(full_name))")
+      .in("appointment_id", appointmentIds)
+      .order("created_at", { ascending: false })
+    notes = data
+  }
 
   return (
     <div className="p-8">
@@ -24,12 +36,20 @@ export default async function NotesPage() {
           <h1 className="text-3xl font-bold">Clinical Notes</h1>
           <p className="text-muted-foreground mt-1">View and manage patient documentation</p>
         </div>
-        <Button asChild>
-          <Link href="/doctor/notes/new">
-            <Plus className="w-4 h-4 mr-2" />
-            New Note
-          </Link>
-        </Button>
+        <div className="flex gap-3">
+          <Button variant="outline" asChild>
+            <Link href="/doctor/notes/ai">
+              <Sparkles className="w-4 h-4 mr-2" />
+              AI Assistant
+            </Link>
+          </Button>
+          <Button asChild>
+            <Link href="/doctor/notes/new">
+              <Plus className="w-4 h-4 mr-2" />
+              New Note
+            </Link>
+          </Button>
+        </div>
       </div>
 
       {notes && notes.length > 0 ? (
@@ -39,10 +59,12 @@ export default async function NotesPage() {
               <CardHeader>
                 <div className="flex items-start justify-between">
                   <div>
-                    <CardTitle>{note.title}</CardTitle>
+                    <CardTitle>Clinical Note</CardTitle>
                     <CardDescription>
-                      {(note.patients as { full_name: string })?.full_name} •{" "}
+                      {(note.appointments as { patients: { full_name: string } })?.patients?.full_name || "Unknown Patient"} •{" "}
                       {new Date(note.created_at).toLocaleDateString()}
+                      {" • "}
+                      <span className="capitalize">{note.status}</span>
                     </CardDescription>
                   </div>
                   <Link href={`/doctor/notes/${note.id}`}>
@@ -53,7 +75,9 @@ export default async function NotesPage() {
                 </div>
               </CardHeader>
               <CardContent>
-                <p className="text-muted-foreground line-clamp-2">{note.content}</p>
+                <p className="text-muted-foreground line-clamp-2">
+                  {note.patient_summary || note.draft_notes || "No summary available"}
+                </p>
               </CardContent>
             </Card>
           ))}

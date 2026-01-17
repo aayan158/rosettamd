@@ -28,19 +28,31 @@ export default async function PatientDashboard() {
     .order("appointment_date", { ascending: true })
     .limit(3)
 
-  // Get recent clinical notes
-  const { data: recentNotes } = await supabase
-    .from("clinical_notes")
-    .select("*, doctors(full_name)")
+  // Get recent clinical notes through appointments
+  const { data: patientAppointments } = await supabase
+    .from("appointments")
+    .select("id")
     .eq("patient_id", user!.id)
-    .order("created_at", { ascending: false })
-    .limit(3)
 
-  // Get counts
-  const { count: notesCount } = await supabase
-    .from("clinical_notes")
-    .select("*", { count: "exact", head: true })
-    .eq("patient_id", user!.id)
+  const appointmentIds = patientAppointments?.map((apt) => apt.id) || []
+
+  let recentNotes = null
+  let notesCount = 0
+  if (appointmentIds.length > 0) {
+    const { data } = await supabase
+      .from("clinical_notes")
+      .select("*, appointments!inner(doctor_id, doctors(full_name))")
+      .in("appointment_id", appointmentIds)
+      .order("created_at", { ascending: false })
+      .limit(3)
+    recentNotes = data
+
+    const { count } = await supabase
+      .from("clinical_notes")
+      .select("*", { count: "exact", head: true })
+      .in("appointment_id", appointmentIds)
+    notesCount = count || 0
+  }
 
   const { count: appointmentsCount } = await supabase
     .from("appointments")
@@ -172,10 +184,12 @@ export default async function PatientDashboard() {
                       href={`/patient/records/${note.id}`}
                       className="block p-3 bg-secondary/50 rounded-lg hover:bg-secondary transition-colors"
                     >
-                      <p className="font-medium">{note.title}</p>
+                      <p className="font-medium">Clinical Note</p>
                       <p className="text-sm text-muted-foreground">
-                        Dr. {(note.doctors as { full_name: string })?.full_name} •{" "}
+                        Dr. {(note.appointments as { doctors: { full_name: string } })?.doctors?.full_name || "Unknown"} •{" "}
                         {new Date(note.created_at).toLocaleDateString()}
+                        {" • "}
+                        <span className="capitalize">{note.status}</span>
                       </p>
                     </Link>
                   </li>

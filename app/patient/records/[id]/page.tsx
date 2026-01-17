@@ -13,18 +13,30 @@ export default async function RecordDetailPage({ params }: { params: Promise<{ i
     data: { user },
   } = await supabase.auth.getUser()
 
+  // Get the note first
   const { data: note } = await supabase
     .from("clinical_notes")
-    .select("*, doctors(full_name, specialty)")
+    .select("*")
     .eq("id", id)
-    .eq("patient_id", user!.id)
     .single()
 
   if (!note) {
     notFound()
   }
 
-  const doctor = note.doctors as { full_name: string; specialty: string | null }
+  // Get the appointment and verify it belongs to this patient
+  const { data: appointment } = await supabase
+    .from("appointments")
+    .select("doctor_id, doctors(full_name, specialty)")
+    .eq("id", note.appointment_id)
+    .eq("patient_id", user!.id)
+    .single()
+
+  if (!appointment) {
+    notFound()
+  }
+
+  const doctor = appointment.doctors as { full_name: string; specialty: string | null }
 
   return (
     <div className="p-8">
@@ -39,10 +51,12 @@ export default async function RecordDetailPage({ params }: { params: Promise<{ i
 
         <div className="flex items-start justify-between">
           <div>
-            <h1 className="text-3xl font-bold">{note.title}</h1>
+            <h1 className="text-3xl font-bold">Clinical Note</h1>
             <p className="text-muted-foreground mt-1">
               Created on {new Date(note.created_at).toLocaleDateString()} at{" "}
               {new Date(note.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+              {" • "}
+              <span className="capitalize">{note.status}</span>
             </p>
           </div>
           <Button asChild>
@@ -63,10 +77,22 @@ export default async function RecordDetailPage({ params }: { params: Promise<{ i
                 Clinical Notes
               </CardTitle>
             </CardHeader>
-            <CardContent>
-              <div className="prose prose-sm max-w-none">
-                <p className="whitespace-pre-wrap leading-relaxed">{note.content}</p>
-              </div>
+            <CardContent className="space-y-4">
+              {note.patient_summary && (
+                <div>
+                  <h3 className="font-semibold mb-2">Patient Summary</h3>
+                  <p className="whitespace-pre-wrap text-muted-foreground leading-relaxed">{note.patient_summary}</p>
+                </div>
+              )}
+              {note.draft_notes && (
+                <div>
+                  <h3 className="font-semibold mb-2">Clinical Notes</h3>
+                  <p className="whitespace-pre-wrap text-muted-foreground leading-relaxed">{note.draft_notes}</p>
+                </div>
+              )}
+              {!note.patient_summary && !note.draft_notes && (
+                <p className="text-muted-foreground">No notes available</p>
+              )}
             </CardContent>
           </Card>
         </div>

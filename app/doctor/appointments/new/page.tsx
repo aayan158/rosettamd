@@ -18,6 +18,7 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client"
 interface Patient {
   id: string
   full_name: string
+  email: string
 }
 
 function NewAppointmentForm() {
@@ -41,14 +42,34 @@ function NewAppointmentForm() {
       } = await supabase.auth.getUser()
 
       if (user) {
-        const { data } = await supabase
-          .from("patients")
-          .select("id, full_name")
+        // Get patients through appointments (since patients table doesn't have doctor_id)
+        // First get unique patient IDs from appointments
+        const { data: appointments } = await supabase
+          .from("appointments")
+          .select("patient_id")
           .eq("doctor_id", user.id)
-          .order("full_name")
 
-        if (data) {
-          setPatients(data)
+        if (appointments && appointments.length > 0) {
+          const patientIds = [...new Set(appointments.map(a => a.patient_id))]
+          const { data } = await supabase
+            .from("patients")
+            .select("id, full_name, email")
+            .in("id", patientIds)
+            .order("full_name")
+
+          if (data) {
+            setPatients(data)
+          }
+        } else {
+          // If no appointments yet, try to get all patients (RLS will filter)
+          const { data } = await supabase
+            .from("patients")
+            .select("id, full_name, email")
+            .order("full_name")
+
+          if (data) {
+            setPatients(data)
+          }
         }
       }
     }
@@ -132,11 +153,17 @@ function NewAppointmentForm() {
                   <SelectValue placeholder="Select a patient" />
                 </SelectTrigger>
                 <SelectContent>
-                  {patients.map((patient) => (
-                    <SelectItem key={patient.id} value={patient.id}>
-                      {patient.full_name}
+                  {patients.length === 0 ? (
+                    <SelectItem value="no-patients" disabled>
+                      No patients found
                     </SelectItem>
-                  ))}
+                  ) : (
+                    patients.map((patient) => (
+                      <SelectItem key={patient.id} value={patient.id}>
+                        {patient.full_name} {patient.email ? `(${patient.email})` : ""}
+                      </SelectItem>
+                    ))
+                  )}
                 </SelectContent>
               </Select>
             </div>

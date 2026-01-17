@@ -13,18 +13,30 @@ export default async function NoteDetailPage({ params }: { params: Promise<{ id:
     data: { user },
   } = await supabase.auth.getUser()
 
+  // Get the note first
   const { data: note } = await supabase
     .from("clinical_notes")
-    .select("*, patients(full_name, email, date_of_birth)")
+    .select("*")
     .eq("id", id)
-    .eq("doctor_id", user!.id)
     .single()
 
   if (!note) {
     notFound()
   }
 
-  const patient = note.patients as { full_name: string; email: string; date_of_birth: string | null }
+  // Get the appointment and verify it belongs to this doctor
+  const { data: appointment } = await supabase
+    .from("appointments")
+    .select("patient_id, patients(full_name, email, date_of_birth)")
+    .eq("id", note.appointment_id)
+    .eq("doctor_id", user!.id)
+    .single()
+
+  if (!appointment) {
+    notFound()
+  }
+
+  const patient = appointment.patients as { full_name: string; email: string; date_of_birth: string | null }
 
   return (
     <div className="p-8">
@@ -36,14 +48,16 @@ export default async function NoteDetailPage({ params }: { params: Promise<{ id:
 
         <div className="flex items-start justify-between">
           <div>
-            <h1 className="text-3xl font-bold">{note.title}</h1>
+            <h1 className="text-3xl font-bold">Clinical Note</h1>
             <p className="text-muted-foreground mt-1">
               Created on {new Date(note.created_at).toLocaleDateString()} at{" "}
               {new Date(note.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+              {" • "}
+              <span className="capitalize">{note.status}</span>
             </p>
           </div>
           <Button variant="outline" asChild>
-            <Link href={`/doctor/patients/${note.patient_id}`}>View Patient</Link>
+            <Link href={`/doctor/patients/${appointment.patient_id}`}>View Patient</Link>
           </Button>
         </div>
       </div>
@@ -57,10 +71,22 @@ export default async function NoteDetailPage({ params }: { params: Promise<{ id:
                 Clinical Notes
               </CardTitle>
             </CardHeader>
-            <CardContent>
-              <div className="prose prose-sm max-w-none">
-                <p className="whitespace-pre-wrap">{note.content}</p>
-              </div>
+            <CardContent className="space-y-4">
+              {note.patient_summary && (
+                <div>
+                  <h3 className="font-semibold mb-2">Patient Summary</h3>
+                  <p className="whitespace-pre-wrap text-muted-foreground">{note.patient_summary}</p>
+                </div>
+              )}
+              {note.draft_notes && (
+                <div>
+                  <h3 className="font-semibold mb-2">Draft Notes</h3>
+                  <p className="whitespace-pre-wrap text-muted-foreground">{note.draft_notes}</p>
+                </div>
+              )}
+              {!note.patient_summary && !note.draft_notes && (
+                <p className="text-muted-foreground">No notes available</p>
+              )}
             </CardContent>
           </Card>
         </div>

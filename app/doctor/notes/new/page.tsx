@@ -18,6 +18,7 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client"
 interface Patient {
   id: string
   full_name: string
+  email: string
 }
 
 function NewNoteForm() {
@@ -26,8 +27,14 @@ function NewNoteForm() {
 
   const [patients, setPatients] = useState<Patient[]>([])
   const [patientId, setPatientId] = useState(preselectedPatient || "")
-  const [title, setTitle] = useState("")
-  const [content, setContent] = useState("")
+  // Set default appointment date to now
+  const [appointmentDate, setAppointmentDate] = useState(() => {
+    const now = new Date()
+    now.setMinutes(now.getMinutes() - now.getTimezoneOffset())
+    return now.toISOString().slice(0, 16)
+  })
+  const [patientSummary, setPatientSummary] = useState("")
+  const [draftNotes, setDraftNotes] = useState("")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
@@ -40,14 +47,34 @@ function NewNoteForm() {
       } = await supabase.auth.getUser()
 
       if (user) {
-        const { data } = await supabase
-          .from("patients")
-          .select("id, full_name")
+        // Get patients through appointments (since patients table doesn't have doctor_id)
+        // First get unique patient IDs from appointments
+        const { data: appointments } = await supabase
+          .from("appointments")
+          .select("patient_id")
           .eq("doctor_id", user.id)
-          .order("full_name")
 
-        if (data) {
-          setPatients(data)
+        if (appointments && appointments.length > 0) {
+          const patientIds = [...new Set(appointments.map(a => a.patient_id))]
+          const { data } = await supabase
+            .from("patients")
+            .select("id, full_name, email")
+            .in("id", patientIds)
+            .order("full_name")
+
+          if (data) {
+            setPatients(data)
+          }
+        } else {
+          // If no appointments yet, try to get all patients (RLS will filter)
+          const { data } = await supabase
+            .from("patients")
+            .select("id, full_name, email")
+            .order("full_name")
+
+          if (data) {
+            setPatients(data)
+          }
         }
       }
     }
@@ -72,11 +99,36 @@ function NewNoteForm() {
         return
       }
 
+      if (!patientId) {
+        setError("Please select a patient")
+        return
+      }
+
+      // First, create an appointment for this patient
+      const appointmentDateValue = appointmentDate || new Date().toISOString()
+      
+      const { data: appointment, error: appointmentError } = await supabase
+        .from("appointments")
+        .insert({
+          doctor_id: user.id,
+          patient_id: patientId,
+          appointment_date: appointmentDateValue,
+          status: "recording_complete",
+        })
+        .select()
+        .single()
+
+      if (appointmentError) {
+        setError(`Failed to create appointment: ${appointmentError.message}`)
+        return
+      }
+
+      // Then create the clinical note with the appointment_id
       const { error: insertError } = await supabase.from("clinical_notes").insert({
-        doctor_id: user.id,
-        patient_id: patientId,
-        title,
-        content,
+        appointment_id: appointment.id,
+        patient_summary: patientSummary || null,
+        draft_notes: draftNotes || null,
+        status: "draft",
       })
 
       if (insertError) {
@@ -125,34 +177,50 @@ function NewNoteForm() {
                   <SelectValue placeholder="Select a patient" />
                 </SelectTrigger>
                 <SelectContent>
-                  {patients.map((patient) => (
-                    <SelectItem key={patient.id} value={patient.id}>
-                      {patient.full_name}
+                  {patients.length === 0 ? (
+                    <SelectItem value="no-patients" disabled>
+                      No patients found
                     </SelectItem>
-                  ))}
+                  ) : (
+                    patients.map((patient) => (
+                      <SelectItem key={patient.id} value={patient.id}>
+                        {patient.full_name} {patient.email ? `(${patient.email})` : ""}
+                      </SelectItem>
+                    ))
+                  )}
                 </SelectContent>
               </Select>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="title">Title</Label>
+              <Label htmlFor="appointmentDate">Appointment Date</Label>
               <Input
-                id="title"
-                type="text"
-                placeholder="e.g., Follow-up Visit, Annual Physical"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                id="appointmentDate"
+                type="datetime-local"
+                value={appointmentDate}
+                onChange={(e) => setAppointmentDate(e.target.value)}
                 required
               />
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="content">Clinical Notes</Label>
+              <Label htmlFor="patientSummary">Patient Summary</Label>
               <Textarea
-                id="content"
+                id="patientSummary"
+                placeholder="Enter patient summary here..."
+                value={patientSummary}
+                onChange={(e) => setPatientSummary(e.target.value)}
+                rows={5}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="draftNotes">Draft Notes</Label>
+              <Textarea
+                id="draftNotes"
                 placeholder="Enter detailed clinical notes here..."
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
+                value={draftNotes}
+                onChange={(e) => setDraftNotes(e.target.value)}
                 rows={10}
                 required
               />
@@ -162,7 +230,7 @@ function NewNoteForm() {
               <Button type="button" variant="outline" onClick={() => router.back()}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={loading || !patientId}>
+              <Button type="submit" disabled={loading || !patientId || !appointmentDate || !draftNotes}>
                 {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Save Note
               </Button>

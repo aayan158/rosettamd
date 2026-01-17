@@ -4,13 +4,13 @@ RETURNS TRIGGER AS $$
 BEGIN
   -- Check the role from user metadata and create appropriate profile
   IF NEW.raw_user_meta_data->>'role' = 'doctor' THEN
-    INSERT INTO public.doctors (id, full_name, email, specialty, license_number)
+    INSERT INTO public.doctors (id, full_name, email, specialty, medical_license_number)
     VALUES (
       NEW.id,
       COALESCE(NEW.raw_user_meta_data->>'full_name', NEW.email),
       NEW.email,
       COALESCE(NEW.raw_user_meta_data->>'specialty', 'General Practice'),
-      COALESCE(NEW.raw_user_meta_data->>'license_number', 'PENDING')
+      COALESCE(NEW.raw_user_meta_data->>'medical_license_number', 'PENDING')
     );
   ELSIF NEW.raw_user_meta_data->>'role' = 'patient' THEN
     INSERT INTO public.patients (id, full_name, email, date_of_birth)
