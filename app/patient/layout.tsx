@@ -28,9 +28,9 @@ export default async function PatientLayout({ children }: { children: React.Reac
   }
 
   return (
-    <div className="min-h-screen flex">
+    <div className="min-h-screen flex bg-gradient-to-br from-background via-background to-primary/5">
       <PatientSidebar patient={patient} />
-      <main className="flex-1 ml-64">{children}</main>
+      <main className="flex-1 ml-64 overflow-x-hidden">{children}</main>
     </div>
   )
 }

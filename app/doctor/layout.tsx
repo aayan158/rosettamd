@@ -22,9 +22,9 @@ export default async function DoctorLayout({ children }: { children: React.React
   }
 
   return (
-    <div className="min-h-screen flex">
+    <div className="min-h-screen flex bg-gradient-to-br from-background via-background to-primary/5">
       <DoctorSidebar doctor={doctor} />
-      <main className="flex-1 ml-64">{children}</main>
+      <main className="flex-1 ml-64 overflow-x-hidden">{children}</main>
     </div>
   )
 }

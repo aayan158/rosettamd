@@ -23,6 +23,7 @@ function SignupForm() {
   const [password, setPassword] = useState("")
   const [fullName, setFullName] = useState("")
   const [specialty, setSpecialty] = useState("")
+  const [dateOfBirth, setDateOfBirth] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -52,6 +53,7 @@ function SignupForm() {
             full_name: fullName,
             role: role,
             specialty: role === "doctor" ? specialty : null,
+            date_of_birth: role === "patient" ? (dateOfBirth || null) : null,
           },
         },
       })
@@ -169,6 +171,20 @@ function SignupForm() {
                   value={specialty}
                   onChange={(e) => setSpecialty(e.target.value)}
                   required
+                />
+              </div>
+            )}
+
+            {role === "patient" && (
+              <div className="space-y-2">
+                <Label htmlFor="dateOfBirth">Date of Birth</Label>
+                <Input
+                  id="dateOfBirth"
+                  type="date"
+                  value={dateOfBirth}
+                  onChange={(e) => setDateOfBirth(e.target.value)}
+                  required
+                  max={new Date().toISOString().split("T")[0]}
                 />
               </div>
             )}

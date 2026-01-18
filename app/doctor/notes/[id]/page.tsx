@@ -66,23 +66,26 @@ export default async function NoteDetailPage({ params }: { params: Promise<{ id:
   }
 
   return (
-    <div className="p-8">
+    <div className="p-8 animate-in fade-in duration-500">
       <div className="mb-8">
-        <Link href="/doctor/notes" className="flex items-center gap-2 text-muted-foreground hover:text-foreground mb-4">
-          <ArrowLeft className="w-4 h-4" />
+        <Link href="/doctor/notes" className="flex items-center gap-2 text-muted-foreground hover:text-foreground mb-6 group transition-colors duration-300">
+          <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
           Back to Notes
         </Link>
 
-        <div className="flex items-start justify-between">
-          <div className="flex-1">
-            <div className="flex items-center gap-3 mb-2">
-              <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center">
-                <User className="w-6 h-6 text-primary" />
+        <div className="flex items-start justify-between relative">
+          <div className="absolute inset-0 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent rounded-2xl blur-3xl -z-10" />
+          <div className="relative flex-1">
+            <div className="flex items-center gap-4 mb-3">
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary/20 to-primary/10 flex items-center justify-center shadow-lg">
+                <User className="w-8 h-8 text-primary" />
               </div>
               <div>
-                <h1 className="text-3xl font-bold">{patient?.full_name || "Clinical Note"}</h1>
+                <h1 className="text-4xl font-bold bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent mb-2">
+                  {patient?.full_name || "Clinical Note"}
+                </h1>
                 {patient?.email && (
-                  <p className="text-muted-foreground">{patient.email}</p>
+                  <p className="text-lg text-muted-foreground">{patient.email}</p>
                 )}
               </div>
             </div>
@@ -127,15 +130,15 @@ export default async function NoteDetailPage({ params }: { params: Promise<{ id:
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <FileText className="w-5 h-5" />
-                Clinical Notes
-              </CardTitle>
-            </CardHeader>
+            <div className="grid gap-6 lg:grid-cols-3">
+              <div className="lg:col-span-2">
+                <Card className="hover:shadow-xl transition-all duration-300 animate-in slide-in-from-bottom-4">
+                  <CardHeader className="bg-gradient-to-r from-primary/5 to-transparent">
+                    <CardTitle className="flex items-center gap-2 text-xl">
+                      <FileText className="w-6 h-6 text-primary" />
+                      Clinical Notes
+                    </CardTitle>
+                  </CardHeader>
             <CardContent className="space-y-6">
               {/* Transcription Section - Always Visible */}
               <div className="border-b pb-4">
@@ -214,14 +217,14 @@ export default async function NoteDetailPage({ params }: { params: Promise<{ id:
           </Card>
         </div>
 
-        <div>
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <User className="w-5 h-5" />
-                Patient Information
-              </CardTitle>
-            </CardHeader>
+              <div className="space-y-4">
+                <Card className="hover:shadow-lg transition-all duration-300 animate-in slide-in-from-right-4">
+                  <CardHeader className="bg-gradient-to-r from-primary/5 to-transparent">
+                    <CardTitle className="flex items-center gap-2">
+                      <User className="w-5 h-5 text-primary" />
+                      Patient Information
+                    </CardTitle>
+                  </CardHeader>
             <CardContent className="space-y-4">
               <div>
                 <p className="text-sm text-muted-foreground">Name</p>
@@ -240,10 +243,10 @@ export default async function NoteDetailPage({ params }: { params: Promise<{ id:
             </CardContent>
           </Card>
 
-          <Card className="mt-4">
-            <CardHeader>
+          <Card className="hover:shadow-lg transition-all duration-300 animate-in slide-in-from-right-4">
+            <CardHeader className="bg-gradient-to-r from-primary/5 to-transparent">
               <CardTitle className="flex items-center gap-2">
-                <Calendar className="w-5 h-5" />
+                <Calendar className="w-5 h-5 text-primary" />
                 Note Details
               </CardTitle>
             </CardHeader>

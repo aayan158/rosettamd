@@ -51,24 +51,27 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
       : { data: null }
 
   return (
-    <div className="p-8">
+    <div className="p-8 animate-in fade-in duration-500">
       <div className="mb-8">
         <Link
           href="/doctor/patients"
-          className="flex items-center gap-2 text-muted-foreground hover:text-foreground mb-4"
+          className="flex items-center gap-2 text-muted-foreground hover:text-foreground mb-6 group transition-colors duration-300"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
           Back to Patients
         </Link>
 
-        <div className="flex items-start justify-between">
-          <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center">
-              <User className="w-8 h-8 text-primary" />
+        <div className="flex items-start justify-between relative">
+          <div className="absolute inset-0 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent rounded-2xl blur-3xl -z-10" />
+          <div className="relative flex items-center gap-6">
+            <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-primary/20 to-primary/10 flex items-center justify-center shadow-lg">
+              <User className="w-10 h-10 text-primary" />
             </div>
             <div>
-              <h1 className="text-3xl font-bold">{patient.full_name}</h1>
-              <p className="text-muted-foreground">
+              <h1 className="text-4xl font-bold bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent mb-2">
+                {patient.full_name}
+              </h1>
+              <p className="text-lg text-muted-foreground">
                 {patient.email} {patient.date_of_birth && `• DOB: ${patient.date_of_birth}`}
               </p>
             </div>
