@@ -25,3 +25,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# audio recordings (keep directory, ignore files)
+/public/recordings/*.wav
+/public/recordings/*.mp3
+/public/recordings/*.m4a

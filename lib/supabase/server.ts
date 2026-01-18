@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr"
+import { createClient } from "@supabase/supabase-js"
 import { cookies } from "next/headers"
 
 export async function getSupabaseServerClient() {
@@ -18,6 +19,20 @@ export async function getSupabaseServerClient() {
           // user sessions.
         }
       },
+    },
+  })
+}
+
+// Service role client that bypasses RLS - use for API routes that need full access
+export function getSupabaseServiceRoleClient() {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    throw new Error("SUPABASE_SERVICE_ROLE_KEY environment variable is not set")
+  }
+
+  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
     },
   })
 }

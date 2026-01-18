@@ -7,7 +7,7 @@ import "./globals.css"
 const inter = Inter({ subsets: ["latin"] })
 
 export const metadata: Metadata = {
-  title: "MedDoc - Clinical Documentation Platform",
+  title: "RosettaMD - Clinical Documentation Platform",
   description: "Secure medical documentation platform for healthcare providers and patients",
   generator: "v0.app",
   icons: {

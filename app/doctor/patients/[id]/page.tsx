@@ -3,7 +3,7 @@ import { notFound } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { ArrowLeft, User, FileText, Calendar, Plus, Sparkles } from "lucide-react"
+import { ArrowLeft, User, FileText, Calendar, Plus, Sparkles, Radio } from "lucide-react"
 import Link from "next/link"
 
 export default async function PatientDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -46,8 +46,8 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
           .from("clinical_notes")
           .select("*")
           .in("appointment_id", appointmentIds)
-          .order("created_at", { ascending: false })
-          .limit(10)
+    .order("created_at", { ascending: false })
+    .limit(10)
       : { data: null }
 
   return (
@@ -96,11 +96,63 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
         </div>
       </div>
 
-      <Tabs defaultValue="notes" className="space-y-6">
+      <Tabs defaultValue="overview" className="space-y-6">
         <TabsList>
+          <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="notes">Clinical Notes</TabsTrigger>
           <TabsTrigger value="appointments">Appointments</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="overview">
+          <div className="grid gap-6 md:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle>Patient Information</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div>
+                  <p className="text-sm text-muted-foreground">Full Name</p>
+                  <p className="font-medium">{patient.full_name}</p>
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">Email</p>
+                  <p className="font-medium">{patient.email}</p>
+                </div>
+                {patient.date_of_birth && (
+                  <div>
+                    <p className="text-sm text-muted-foreground">Date of Birth</p>
+                    <p className="font-medium">{patient.date_of_birth}</p>
+                  </div>
+                )}
+                {patient.phone_number && (
+                  <div>
+                    <p className="text-sm text-muted-foreground">Phone Number</p>
+                    <p className="font-medium">{patient.phone_number}</p>
+                  </div>
+                )}
+                <div>
+                  <p className="text-sm text-muted-foreground">RFID Wristband ID</p>
+                  <p className="font-medium">
+                    {patient.rfid_wristband_id ? (
+                      <span className="flex items-center gap-2">
+                        <Radio className="w-4 h-4 text-primary" />
+                        {patient.rfid_wristband_id}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">Not linked</span>
+                    )}
+                  </p>
+                </div>
+                <Button variant="outline" asChild className="w-full">
+                  <Link href="/doctor/patients/rfid">
+                    <Radio className="w-4 h-4 mr-2" />
+                    Manage RFID Cards
+                  </Link>
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
 
         <TabsContent value="notes">
           {notes && notes.length > 0 ? (

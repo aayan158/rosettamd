@@ -13,11 +13,12 @@ export default async function RecordDetailPage({ params }: { params: Promise<{ i
     data: { user },
   } = await supabase.auth.getUser()
 
-  // Get the note first
+  // Get the note first - only approved notes are visible to patients (enforced by RLS)
   const { data: note } = await supabase
     .from("clinical_notes")
     .select("*")
     .eq("id", id)
+    .eq("status", "approved") // Only allow viewing approved notes
     .single()
 
   if (!note) {
@@ -90,7 +91,36 @@ export default async function RecordDetailPage({ params }: { params: Promise<{ i
                   <p className="whitespace-pre-wrap text-muted-foreground leading-relaxed">{note.draft_notes}</p>
                 </div>
               )}
-              {!note.patient_summary && !note.draft_notes && (
+              {(note.soap_subjective || note.soap_objective || note.soap_assessment || note.soap_plan) && (
+                <div className="space-y-4 pt-4 border-t">
+                  <h3 className="font-semibold mb-4">SOAP Notes</h3>
+                  {note.soap_subjective && (
+                    <div>
+                      <p className="text-sm text-muted-foreground font-medium mb-1">Subjective</p>
+                      <p className="whitespace-pre-wrap text-muted-foreground leading-relaxed">{note.soap_subjective}</p>
+                    </div>
+                  )}
+                  {note.soap_objective && (
+                    <div>
+                      <p className="text-sm text-muted-foreground font-medium mb-1">Objective</p>
+                      <p className="whitespace-pre-wrap text-muted-foreground leading-relaxed">{note.soap_objective}</p>
+                    </div>
+                  )}
+                  {note.soap_assessment && (
+                    <div>
+                      <p className="text-sm text-muted-foreground font-medium mb-1">Assessment</p>
+                      <p className="whitespace-pre-wrap text-muted-foreground leading-relaxed">{note.soap_assessment}</p>
+                    </div>
+                  )}
+                  {note.soap_plan && (
+                    <div>
+                      <p className="text-sm text-muted-foreground font-medium mb-1">Plan</p>
+                      <p className="whitespace-pre-wrap text-muted-foreground leading-relaxed">{note.soap_plan}</p>
+                    </div>
+                  )}
+                </div>
+              )}
+              {!note.patient_summary && !note.draft_notes && !(note.soap_subjective || note.soap_objective || note.soap_assessment || note.soap_plan) && (
                 <p className="text-muted-foreground">No notes available</p>
               )}
             </CardContent>

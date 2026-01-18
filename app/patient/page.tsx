@@ -43,6 +43,7 @@ export default async function PatientDashboard() {
       .from("clinical_notes")
       .select("*, appointments!inner(doctor_id, doctors(full_name))")
       .in("appointment_id", appointmentIds)
+      .eq("status", "approved") // Only show approved notes to patients
       .order("created_at", { ascending: false })
       .limit(3)
     recentNotes = data
@@ -51,6 +52,7 @@ export default async function PatientDashboard() {
       .from("clinical_notes")
       .select("*", { count: "exact", head: true })
       .in("appointment_id", appointmentIds)
+      .eq("status", "approved") // Only count approved notes
     notesCount = count || 0
   }
 

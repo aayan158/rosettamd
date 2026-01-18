@@ -13,7 +13,7 @@ export default function LandingPage() {
             <div className="w-10 h-10 rounded-lg bg-primary flex items-center justify-center">
               <FileText className="w-6 h-6 text-primary-foreground" />
             </div>
-            <span className="text-xl font-semibold">MedDoc</span>
+            <span className="text-xl font-semibold">RosettaMD</span>
           </div>
           <nav className="hidden md:flex items-center gap-6">
             <Link href="#features" className="text-muted-foreground hover:text-foreground transition-colors">
@@ -201,7 +201,7 @@ export default function LandingPage() {
               <CardHeader>
                 <CardTitle className="text-primary-foreground">Ready to Get Started?</CardTitle>
                 <CardDescription className="text-primary-foreground/80">
-                  Join healthcare professionals who trust MedDoc
+                  Join healthcare professionals who trust RosettaMD
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -222,10 +222,10 @@ export default function LandingPage() {
               <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
                 <FileText className="w-4 h-4 text-primary-foreground" />
               </div>
-              <span className="font-semibold">MedDoc</span>
+              <span className="font-semibold">RosettaMD</span>
             </div>
             <p className="text-sm text-muted-foreground">
-              &copy; {new Date().getFullYear()} MedDoc. All rights reserved.
+              &copy; {new Date().getFullYear()} RosettaMD. All rights reserved.
             </p>
           </div>
         </div>

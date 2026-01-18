@@ -65,10 +65,10 @@ function NewAppointmentForm() {
           const { data } = await supabase
             .from("patients")
             .select("id, full_name, email")
-            .order("full_name")
+          .order("full_name")
 
-          if (data) {
-            setPatients(data)
+        if (data) {
+          setPatients(data)
           }
         }
       }

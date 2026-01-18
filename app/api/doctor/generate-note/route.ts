@@ -1,5 +1,5 @@
 import { streamText } from "ai"
-import { google } from "@ai-sdk/google"
+import { groq } from "@ai-sdk/groq"
 import { getSupabaseServerClient } from "@/lib/supabase/server"
 
 export const maxDuration = 30
@@ -145,16 +145,16 @@ Return a JSON object with the following structure:
 
 IMPORTANT: Return ONLY valid JSON, no additional text or markdown formatting.`
 
-    // Check for Google Gemini API key
-    if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
+    // Check for Groq API key (free tier available!)
+    if (!process.env.GROQ_API_KEY) {
       return new Response(
-        JSON.stringify({ error: "Google Gemini API key is not configured" }),
+        JSON.stringify({ error: "Groq API key is not configured. Get a free key at https://console.groq.com/" }),
         { status: 500, headers: { "Content-Type": "application/json" } }
       )
     }
 
     const result = await streamText({
-      model: google("gemini-2.5-flash"),
+      model: groq("llama-3.1-8b-instant"), // Using Groq - FREE tier with Llama 3.1 8B (fast & reliable)
       system: systemPrompt,
       messages: [
         {
@@ -162,7 +162,7 @@ IMPORTANT: Return ONLY valid JSON, no additional text or markdown formatting.`
           content: "Generate the clinical note based on the doctor's input. Return only valid JSON.",
         },
       ],
-      maxOutputTokens: 2000,
+      maxOutputTokens: 4000,
     })
 
     // Get the full response text
@@ -182,8 +182,54 @@ IMPORTANT: Return ONLY valid JSON, no additional text or markdown formatting.`
       jsonText = jsonText.replace(/^```\n?/, "").replace(/\n?```$/, "")
     }
 
+    // Try to extract JSON object if there's extra text
+    const jsonMatch = jsonText.match(/\{[\s\S]*\}/)
+    if (jsonMatch) {
+      jsonText = jsonMatch[0]
+    }
+
     try {
-      const parsed = JSON.parse(jsonText)
+      let parsed: any
+      
+      // Try to parse as-is first
+      try {
+        parsed = JSON.parse(jsonText)
+      } catch (firstError) {
+        // If that fails, try to fix common issues:
+        // 1. Fix unclosed strings
+        // 2. Fix trailing commas
+        // 3. Try to extract just the JSON object
+        
+        // Remove any text before the first {
+        const firstBrace = jsonText.indexOf("{")
+        if (firstBrace > 0) {
+          jsonText = jsonText.substring(firstBrace)
+        }
+        
+        // Remove any text after the last }
+        const lastBrace = jsonText.lastIndexOf("}")
+        if (lastBrace > 0 && lastBrace < jsonText.length - 1) {
+          jsonText = jsonText.substring(0, lastBrace + 1)
+        }
+        
+        // Try to fix incomplete JSON by closing unclosed strings/objects
+        // This is a simple heuristic - if it fails, we'll return an error
+        let fixedJson = jsonText
+        
+        // Count braces to see if JSON is incomplete
+        const openBraces = (fixedJson.match(/\{/g) || []).length
+        const closeBraces = (fixedJson.match(/\}/g) || []).length
+        
+        // If incomplete, try to close it (basic fix)
+        if (openBraces > closeBraces) {
+          fixedJson += "\n" + "}".repeat(openBraces - closeBraces)
+        }
+        
+        // Remove trailing commas before closing braces/brackets
+        fixedJson = fixedJson.replace(/,(\s*[}\]])/g, "$1")
+        
+        parsed = JSON.parse(fixedJson)
+      }
       
       // Validate the structure
       const generatedNote = {
@@ -199,15 +245,53 @@ IMPORTANT: Return ONLY valid JSON, no additional text or markdown formatting.`
         status: 200,
         headers: { "Content-Type": "application/json" },
       })
-    } catch (parseError) {
+    } catch (parseError: any) {
       console.error("Failed to parse JSON:", parseError)
-      console.error("Raw response:", fullText)
+      console.error("Raw response length:", fullText.length)
+      console.error("Raw response (first 1000 chars):", fullText.substring(0, 1000))
+      console.error("Raw response (last 500 chars):", fullText.substring(Math.max(0, fullText.length - 500)))
       
-      // Fallback: try to extract fields manually or return a structured error
+      // Fallback: try to extract fields manually using regex
+      const extractField = (fieldName: string): string => {
+        const regex = new RegExp(`"${fieldName}"\\s*:\\s*"([^"]*(?:\\\\.[^"]*)*)"`, "s")
+        const match = fullText.match(regex)
+        if (match && match[1]) {
+          return match[1].replace(/\\"/g, '"').replace(/\\n/g, '\n')
+        }
+        // Try multiline match
+        const multilineRegex = new RegExp(`"${fieldName}"\\s*:\\s*"([\\s\\S]*?)"\\s*[,}]`, "s")
+        const multilineMatch = fullText.match(multilineRegex)
+        if (multilineMatch && multilineMatch[1]) {
+          return multilineMatch[1].replace(/\\"/g, '"').replace(/\\n/g, '\n')
+        }
+        return ""
+      }
+      
+      // Try to extract fields manually
+      const fallbackNote = {
+        patient_summary: extractField("patient_summary"),
+        draft_notes: extractField("draft_notes"),
+        soap_subjective: extractField("soap_subjective"),
+        soap_objective: extractField("soap_objective"),
+        soap_assessment: extractField("soap_assessment"),
+        soap_plan: extractField("soap_plan"),
+      }
+      
+      // If we got at least one field, return it
+      if (fallbackNote.patient_summary || fallbackNote.draft_notes) {
+        console.log("Using fallback extraction")
+        return new Response(JSON.stringify(fallbackNote), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      }
+      
+      // Last resort: return error with raw response
       return new Response(
         JSON.stringify({
           error: "Failed to parse AI response",
-          raw_response: fullText.substring(0, 500), // First 500 chars for debugging
+          details: parseError.message,
+          raw_response_preview: fullText.substring(0, 1000), // First 1000 chars for debugging
         }),
         { status: 500, headers: { "Content-Type": "application/json" } }
       )

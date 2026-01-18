@@ -38,7 +38,7 @@ function AINoteAssistant() {
 
   const [patients, setPatients] = useState<Patient[]>([])
   const [patientId, setPatientId] = useState(preselectedPatient || "")
-  const [appointmentId, setAppointmentId] = useState(preselectedAppointment || "")
+  const [appointmentId, setAppointmentId] = useState(preselectedAppointment || "new")
   const [appointments, setAppointments] = useState<Array<{ id: string; appointment_date: string; reason: string | null }>>([])
   const [doctorInput, setDoctorInput] = useState("")
   const [generatedNote, setGeneratedNote] = useState<GeneratedNote | null>(null)
@@ -135,7 +135,7 @@ function AINoteAssistant() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           patientId,
-          appointmentId: appointmentId || null,
+          appointmentId: appointmentId && appointmentId !== "new" ? appointmentId : null,
           doctorInput: doctorInput.trim(),
         }),
       })
@@ -174,8 +174,8 @@ function AINoteAssistant() {
         return
       }
 
-      // If appointmentId is provided, use it. Otherwise create a new appointment
-      let finalAppointmentId = appointmentId
+      // If appointmentId is provided and not "new", use it. Otherwise create a new appointment
+      let finalAppointmentId = appointmentId && appointmentId !== "new" ? appointmentId : null
 
       if (!finalAppointmentId) {
         // Create a new appointment
@@ -286,7 +286,7 @@ function AINoteAssistant() {
                     <SelectValue placeholder="Select an appointment or leave blank for new" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">Create new appointment</SelectItem>
+                    <SelectItem value="new">Create new appointment</SelectItem>
                     {appointments.map((apt) => (
                       <SelectItem key={apt.id} value={apt.id}>
                         {new Date(apt.appointment_date).toLocaleDateString()} - {apt.reason || "No reason"}

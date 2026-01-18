@@ -64,7 +64,7 @@ export function AskAIChat() {
             <Bot className="w-5 h-5 text-primary" />
           </div>
           <div>
-            <CardTitle className="text-lg">MedDoc AI Assistant</CardTitle>
+            <CardTitle className="text-lg">RosettaMD AI Assistant</CardTitle>
             <CardDescription>Powered by AI to help you understand your health</CardDescription>
           </div>
         </div>
@@ -74,13 +74,13 @@ export function AskAIChat() {
         {error && (
           <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-4 mb-4">
             <p className="text-sm text-destructive font-medium">
-              {error.message?.includes("quota") || error.message?.includes("insufficient")
-                ? "OpenAI API Quota Exceeded"
+              {error.message?.includes("quota") || error.message?.includes("rate limit") || error.message?.includes("exceeded")
+                ? "Rate Limit Reached"
                 : "Error: " + (error.message || "Something went wrong")}
             </p>
             <p className="text-xs text-destructive/80 mt-1">
-              {error.message?.includes("quota") || error.message?.includes("insufficient")
-                ? "Your OpenAI API key has run out of credits. Please add credits to your OpenAI account at https://platform.openai.com/account/billing"
+              {error.message?.includes("quota") || error.message?.includes("rate limit") || error.message?.includes("exceeded")
+                ? "Groq free tier is generous (14,400 requests/day). Please wait a moment and try again, or check your API key at https://console.groq.com/"
                 : "Please try again or refresh the page."}
             </p>
           </div>

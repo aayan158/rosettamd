@@ -26,6 +26,7 @@ export default async function RecordsPage() {
       .from("clinical_notes")
       .select("*, appointments!inner(doctor_id, doctors(full_name, specialty))")
       .in("appointment_id", appointmentIds)
+      .eq("status", "approved") // Only show approved notes to patients
       .order("created_at", { ascending: false })
     notes = data
   }

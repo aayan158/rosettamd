@@ -115,11 +115,11 @@ function SignupForm() {
               <div className="w-10 h-10 rounded-lg bg-primary flex items-center justify-center">
                 <FileText className="w-6 h-6 text-primary-foreground" />
               </div>
-              <span className="text-xl font-semibold">MedDoc</span>
+              <span className="text-xl font-semibold">RosettaMD</span>
             </Link>
           </div>
           <CardTitle>Create an Account</CardTitle>
-          <CardDescription>Get started with MedDoc today</CardDescription>
+          <CardDescription>Get started with RosettaMD today</CardDescription>
         </CardHeader>
         <form onSubmit={handleSignup}>
           <CardContent className="space-y-4">

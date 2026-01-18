@@ -6,8 +6,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Label } from "@/components/ui/label"
-import { User } from "lucide-react"
+import { User, Radio } from "lucide-react"
 import { getSupabaseBrowserClient } from "@/lib/supabase/client"
+import Link from "next/link"
 
 interface Patient {
   id: string
@@ -25,15 +26,15 @@ export default function PatientsPage() {
   useEffect(() => {
     const fetchPatients = async () => {
       const supabase = getSupabaseBrowserClient()
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
 
       if (!user) return
 
       // Get all patients who have signed up (RLS policies will filter based on access)
       const { data } = await supabase
-        .from("patients")
+    .from("patients")
         .select("id, full_name, email, date_of_birth")
         .order("full_name")
 
@@ -55,16 +56,26 @@ export default function PatientsPage() {
   return (
     <div className="p-8">
       <div className="mb-8">
-        <h1 className="text-3xl font-bold">Patients</h1>
-        <p className="text-muted-foreground mt-1">Select a patient who has signed up to view their records</p>
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-bold">Patients</h1>
+            <p className="text-muted-foreground mt-1">Select a patient who has signed up to view their records</p>
+          </div>
+          <Button variant="outline" asChild>
+            <Link href="/doctor/patients/rfid">
+              <Radio className="w-4 h-4 mr-2" />
+              Manage RFID Cards
+            </Link>
+          </Button>
+        </div>
       </div>
 
       {loading ? (
         <Card className="max-w-2xl">
           <CardContent className="flex items-center justify-center py-8">
             <p className="text-muted-foreground">Loading patients...</p>
-          </CardContent>
-        </Card>
+              </CardContent>
+            </Card>
       ) : patients.length === 0 ? (
         <Card className="max-w-2xl">
           <CardContent className="flex flex-col items-center justify-center py-12">
@@ -104,7 +115,7 @@ export default function PatientsPage() {
                 <div className="pt-4 border-t">
                   <Button onClick={() => handlePatientSelect(selectedPatientId)} className="w-full">
                     View Patient Details
-                  </Button>
+            </Button>
                 </div>
               )}
             </div>
