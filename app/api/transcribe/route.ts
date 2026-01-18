@@ -96,49 +96,54 @@ Appointment Date: ${new Date(appointment.appointment_date).toLocaleDateString()}
 Reason: ${appointment.reason || "Not specified"}
 `
 
-  const systemPrompt = `You are an AI assistant helping a doctor create clinical notes from a transcribed audio recording of a patient visit. Your task is to generate well-structured, professional clinical documentation based on the transcript.
+  const systemPrompt = `You are an AI assistant helping a doctor create clinical notes from a transcribed audio recording of a patient visit. 
+
+CRITICAL RULES:
+- ONLY use information that is explicitly stated in the transcript below
+- DO NOT make up, infer, or assume any information
+- DO NOT add information that is not in the transcript
+- If something is not mentioned in the transcript, write "Not documented" or "Not discussed"
+- DO NOT create fake symptoms, diagnoses, medications, or treatments
+- Only organize and structure what is actually said in the transcript
 
 PATIENT INFORMATION:
 - Name: ${patient.full_name}
 - Date of Birth: ${patient.date_of_birth || "Not provided"}
-- Email: ${patient.email || "Not provided"}
-
-${appointmentInfo}
-
-${previousNotes}
 
 TRANSCRIBED AUDIO RECORDING:
 ${transcript}
 
 INSTRUCTIONS:
-1. Analyze the transcribed audio recording and extract all relevant clinical information
-2. Generate comprehensive clinical notes in the following structure:
-   - Patient Summary: A brief 2-3 sentence summary of the visit
-   - Draft Notes: Detailed clinical notes covering the visit (3-5 paragraphs)
-   - SOAP Format:
-     * Subjective: Patient's reported symptoms, history, chief complaint
-     * Objective: Physical examination findings, vital signs, test results mentioned
-     * Assessment: Clinical diagnosis, differential diagnosis, clinical impression
-     * Plan: Treatment plan, medications prescribed, follow-up instructions
+1. Read the transcript carefully and identify what was actually discussed
+2. Organize the information from the transcript into the following structure:
+   - Patient Summary: A brief 2-3 sentence summary of what was discussed (ONLY from transcript)
+   - Draft Notes: Detailed notes covering what was said (ONLY from transcript)
+   - SOAP Format (ONLY include what is mentioned in transcript):
+     * Subjective: What the patient reported (only if mentioned in transcript)
+     * Objective: Physical examination findings mentioned (only if mentioned in transcript)
+     * Assessment: Diagnosis or clinical impression mentioned (only if mentioned in transcript)
+     * Plan: Treatment plan or medications mentioned (only if mentioned in transcript)
 
-3. Use professional medical terminology appropriately
-4. Be thorough but concise
-5. Extract all important information from the transcript
-6. Structure the notes in a clear, organized manner
-7. If information is missing from the transcript, indicate it clearly (e.g., "Not documented" or "Not assessed")
+3. If a section has no information in the transcript, write "Not documented in this recording"
+4. Use the exact words and phrases from the transcript when possible
+5. Do not add medical terminology that wasn't used in the conversation
+6. Do not infer diagnoses or treatments that weren't explicitly discussed
 
 OUTPUT FORMAT:
 Return a JSON object with the following structure:
 {
-  "patient_summary": "Brief summary here",
-  "draft_notes": "Detailed notes here",
-  "soap_subjective": "Subjective information here",
-  "soap_objective": "Objective findings here",
-  "soap_assessment": "Assessment/diagnosis here",
-  "soap_plan": "Treatment plan here"
+  "patient_summary": "Summary based ONLY on transcript",
+  "draft_notes": "Notes based ONLY on transcript",
+  "soap_subjective": "Only what patient said in transcript, or 'Not documented'",
+  "soap_objective": "Only what was mentioned in transcript, or 'Not documented'",
+  "soap_assessment": "Only what was discussed in transcript, or 'Not documented'",
+  "soap_plan": "Only what was mentioned in transcript, or 'Not documented'"
 }
 
-IMPORTANT: Return ONLY valid JSON, no additional text or markdown formatting.`
+IMPORTANT: 
+- Return ONLY valid JSON, no additional text or markdown formatting
+- Only include information that is explicitly in the transcript above
+- Do not fabricate or assume anything`
 
   // Check for Groq API key (free tier available!)
   if (!process.env.GROQ_API_KEY) {
@@ -291,7 +296,7 @@ IMPORTANT: Return ONLY valid JSON, no additional text or markdown formatting.`
 
 export async function POST(request: Request) {
   try {
-    const { sessionId, appointmentId } = await request.json()
+    const { sessionId } = await request.json()
 
     if (!sessionId) {
       return NextResponse.json({ error: "sessionId is required" }, { status: 400 })
@@ -419,64 +424,75 @@ export async function POST(request: Request) {
       console.error("Error updating session with transcript:", updateSessionError)
     }
 
-    // If appointmentId wasn't provided, try to get it from the session
-    let finalAppointmentId = appointmentId
-    if (!finalAppointmentId && session.appointment_id) {
-      finalAppointmentId = session.appointment_id
-      console.log("📋 Using appointmentId from session:", finalAppointmentId)
+    // Create a new clinical note directly - no appointment needed
+    // Get patient_id from session
+    const patientId = session.patient_id
+    
+    // Get first available doctor (needed for appointment which is required for note)
+    const { data: doctors } = await supabase
+      .from("doctors")
+      .select("id")
+      .limit(1)
+    
+    if (!doctors || doctors.length === 0) {
+      console.error("❌ No doctors found. Cannot create note.")
+      return NextResponse.json({ error: "No doctors available" }, { status: 500 })
     }
+    
+    const doctorId = doctors[0].id
+    
+    // Create a minimal appointment (required for note structure)
+    const { data: newAppointment, error: appointmentError } = await supabase
+      .from("appointments")
+      .insert({
+        doctor_id: doctorId,
+        patient_id: patientId,
+        appointment_date: new Date().toISOString(),
+        status: "recording_complete",
+        audio_recording_url: session.audio_file_url || null,
+        audio_duration_seconds: session.audio_duration_seconds || null,
+      })
+      .select("id")
+      .single()
+    
+    if (appointmentError || !newAppointment) {
+      console.error("❌ Error creating appointment:", appointmentError)
+      return NextResponse.json({ error: "Failed to create appointment" }, { status: 500 })
+    }
+    
+    // Create a NEW clinical note with the transcript
+    const { data: newNote, error: noteError } = await supabase
+      .from("clinical_notes")
+      .insert({
+        appointment_id: newAppointment.id,
+        transcript: transcript,
+        status: "draft",
+        patient_summary: `Audio recording transcribed on ${new Date().toLocaleDateString()}`,
+      })
+      .select("id")
+      .single()
 
-    // Always create a new clinical note for each transcription
-    if (finalAppointmentId) {
-      // Get appointment details to ensure it exists
-      const { data: appointment } = await supabase
-        .from("appointments")
-        .select("id, doctor_id, patient_id")
-        .eq("id", finalAppointmentId)
-        .single()
-
-      if (appointment) {
-        // Create a NEW clinical note with the transcript
-        // Each transcription gets its own note
-        const { data: newNote, error: noteError } = await supabase
-          .from("clinical_notes")
-          .insert({
-            appointment_id: finalAppointmentId,
-            transcript: transcript,
-            status: "draft",
-            patient_summary: `Audio recording transcribed on ${new Date().toLocaleDateString()}`,
-          })
-          .select("id")
-          .single()
-
-        if (noteError) {
-          console.error("Error creating clinical note:", noteError)
-          // Don't fail the transcription, just log the error
-        } else {
-          console.log("✅ Created new clinical note with transcript:", newNote.id)
-          
-          // Automatically generate AI notes from the transcript
-          console.log("🤖 Starting AI note generation for transcript...")
-          console.log("  - Note ID:", newNote.id)
-          console.log("  - Patient ID:", appointment.patient_id)
-          console.log("  - Appointment ID:", finalAppointmentId)
-          console.log("  - Transcript length:", transcript.length)
-          
-          try {
-            await generateNotesFromTranscript(transcript, appointment.patient_id, finalAppointmentId, newNote.id, supabase)
-            console.log("✅ AI note generation completed for note:", newNote.id)
-          } catch (aiError: any) {
-            console.error("❌ Error generating AI notes from transcript:", aiError)
-            console.error("Error details:", aiError.message)
-            console.error("Error stack:", aiError.stack)
-            // Don't fail the transcription if AI generation fails
-          }
-        }
-      } else {
-        console.error("Appointment not found for appointmentId:", finalAppointmentId)
-      }
-    } else {
-      console.log("No appointmentId provided, transcript saved to recording_session only")
+    if (noteError) {
+      console.error("❌ Error creating clinical note:", noteError)
+      return NextResponse.json({ error: "Failed to create clinical note" }, { status: 500 })
+    }
+    
+    console.log("✅ Created new clinical note with transcript:", newNote.id)
+    
+    // Automatically generate AI notes from the transcript
+    console.log("🤖 Starting AI note generation for transcript...")
+    console.log("  - Note ID:", newNote.id)
+    console.log("  - Patient ID:", patientId)
+    console.log("  - Appointment ID:", newAppointment.id)
+    console.log("  - Transcript length:", transcript.length)
+    
+    try {
+      await generateNotesFromTranscript(transcript, patientId, newAppointment.id, newNote.id, supabase)
+      console.log("✅ AI note generation completed for note:", newNote.id)
+    } catch (aiError: any) {
+      console.error("❌ Error generating AI notes from transcript:", aiError)
+      console.error("Error details:", aiError.message)
+      // Don't fail the transcription if AI generation fails
     }
 
     return NextResponse.json({

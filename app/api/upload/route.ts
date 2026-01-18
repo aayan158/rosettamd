@@ -141,75 +141,15 @@ export async function POST(request: Request) {
       )
     }
 
-    // Update or create appointment with audio recording
-    let finalAppointmentId = session.appointment_id
-    
-    if (session.appointment_id) {
-      // Update existing appointment
-      const { error: appointmentUpdateError } = await supabase
-        .from("appointments")
-        .update({
-          audio_recording_url: fileUrl,
-          audio_duration_seconds: durationSeconds,
-          status: "recording_complete",
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", session.appointment_id)
-
-      if (appointmentUpdateError) {
-        console.error("Error updating appointment:", appointmentUpdateError)
-        // Don't fail the upload, just log the error
-      }
-    } else {
-      // Create a new appointment if one doesn't exist
-      // Get the most recent doctor who has appointments with this patient
-      const { data: recentAppointments } = await supabase
-        .from("appointments")
-        .select("doctor_id")
-        .eq("patient_id", session.patient_id)
-        .order("appointment_date", { ascending: false })
-        .limit(1)
-
-      const recentAppointment = recentAppointments && recentAppointments.length > 0 ? recentAppointments[0] : null
-
-      if (recentAppointment?.doctor_id) {
-        const { data: newAppointments, error: createAppointmentError } = await supabase
-          .from("appointments")
-          .insert({
-            doctor_id: recentAppointment.doctor_id,
-            patient_id: session.patient_id,
-            appointment_date: new Date().toISOString(),
-            status: "recording_complete",
-            audio_recording_url: fileUrl,
-            audio_duration_seconds: durationSeconds,
-          })
-          .select()
-
-        const newAppointment = newAppointments && newAppointments.length > 0 ? newAppointments[0] : null
-
-        if (newAppointment && !createAppointmentError) {
-          // Update session with new appointment ID
-          await supabase
-            .from("recording_sessions")
-            .update({ appointment_id: newAppointment.id })
-            .eq("id", session.id)
-          
-          // Use the new appointment ID for transcription
-          finalAppointmentId = newAppointment.id
-          console.log("✅ Created new appointment:", finalAppointmentId)
-        }
-      }
-    }
-
     // Trigger transcription asynchronously (don't wait for it)
-    console.log("🎙️ Triggering transcription with appointmentId:", finalAppointmentId)
+    // Don't worry about appointments - just create a note directly
+    console.log("🎙️ Triggering transcription...")
     const transcriptionUrl = new URL("/api/transcribe", request.url).toString()
     fetch(transcriptionUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         sessionId: session.session_id,
-        appointmentId: finalAppointmentId, // Use the final appointment ID (either existing or newly created)
       }),
     }).catch((err) => {
       console.error("Failed to trigger transcription:", err)
