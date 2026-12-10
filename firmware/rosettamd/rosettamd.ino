@@ -11,15 +11,15 @@
 
 /* ================== WIFI STATION (Connect to Phone Hotspot) ================== */
 // ⚙️ UPDATE THESE WITH YOUR PHONE'S HOTSPOT DETAILS
-const char* WIFI_SSID = ".";                         // Your phone's hotspot name
+const char* WIFI_SSID = "YOUR_WIFI_SSID";                                 // Your phone's hotspot name
 const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";             // Your phone's hotspot password
 
 // ⚙️ UPDATE THIS WITH YOUR COMPUTER'S IP ON THE HOTSPOT NETWORK
 // Find it by checking Next.js terminal or running: ifconfig | grep "inet "
 // Common formats: 172.20.10.x (iPhone) or 192.168.43.x (Android)
-const char* BACKEND_URL = "http://10.102.91.92:3001/api/session";
+const char* BACKEND_URL = "http://YOUR_COMPUTER_IP:3001/api/session";
 
-const char* UPLOAD_URL = "http://10.102.91.92:3001/api/upload";
+const char* UPLOAD_URL = "http://YOUR_COMPUTER_IP:3001/api/upload";
 
 /* ================== PINS ================== */
 #define OLED_SDA 21

@@ -20,7 +20,7 @@ Doctors spend a large share of every visit typing instead of looking at the pati
 
 | For doctors | For patients |
 | --- | --- |
-| **Hands-free capture.** Tap the patient's RFID wristband on the bedside device to start recording and tap again to stop. | **Readable records.** See every approved visit note with a plain-language summary. |
+| **Hands-free capture.** Tap the patient's RFID wristband on the bedside device to start recording and press its button to stop. | **Readable records.** See every approved visit note with a plain-language summary. |
 | **Automatic SOAP notes.** The audio is transcribed and turned into a draft note with Subjective, Objective, Assessment and Plan sections. | **Ask about your care.** A chat assistant that answers questions using *your* approved records as context. |
 | **Review before release.** Drafts stay private until the doctor edits and approves them. | **Appointments.** Track upcoming and past visits. |
 | **Manual AI notes.** Type shorthand visit details and get a structured note back. | **Privacy by default.** Patients only ever see notes their doctor approved. |
@@ -32,7 +32,7 @@ Doctors spend a large share of every visit typing instead of looking at the pati
  ┌──────────────────────┐   1. tap wristband   ┌──────────────────────────────┐
  │  ESP32 bedside unit  │ ───────────────────▶ │ POST /api/session  {START}   │
  │  RFID reader + mic   │                      │  → RFID → patient lookup     │
- │                      │   2. tap again       │  → recording_sessions row    │
+ │  OLED + SD card      │   2. press stop      │  → recording_sessions row    │
  │                      │ ───────────────────▶ │ POST /api/session  {STOP}    │
  │                      │   3. stream .wav     │                              │
  └──────────────────────┘ ───────────────────▶ │ POST /api/upload             │
@@ -57,7 +57,11 @@ Access control is enforced in the database with Supabase Row Level Security. Doc
 
 ### Hardware
 
-The bedside unit is an **ESP32** with an **RFID reader** and a **microphone**. It talks to the web app over plain HTTP:
+The bedside unit is an **ESP32** with an **MFRC522 RFID reader**, an **I2S microphone** (16 kHz), a **microSD card** for buffering audio, a **128×64 OLED** showing status, a live waveform and upload progress, a **stop button** and a **buzzer**. Firmware lives in [`firmware/rosettamd/`](firmware/rosettamd/).
+
+Flow: tap a wristband → the device opens a session and records a WAV to the SD card → press stop → it uploads the file to the server.
+
+It talks to the web app over plain HTTP:
 
 | Endpoint | Sent by | Purpose |
 | --- | --- | --- |
@@ -73,7 +77,7 @@ The bedside unit is an **ESP32** with an **RFID reader** and a **microphone**. I
 - **App:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, shadcn/ui + Radix
 - **Backend:** Supabase (Postgres, Auth, Row Level Security)
 - **AI:** Deepgram Nova-2 (speech-to-text), Llama 3.1 8B on Groq via the Vercel AI SDK (note generation and patient chat)
-- **Hardware:** ESP32, RFID reader, microphone, designed with Autodesk
+- **Hardware:** ESP32 (Arduino), MFRC522 RFID, I2S mic, microSD, SSD1306 OLED, designed with Autodesk
 
 ## Getting started
 
@@ -102,7 +106,14 @@ npm run dev
 
 Open the URL Next.js prints, sign up as a doctor, add a patient, and link a wristband from **Patients → RFID**.
 
-> The ESP32 must be able to reach the dev server over the network, so start Next with `-H 0.0.0.0` (or your LAN IP) and point the device firmware at that address.
+### Flashing the device
+
+1. Open [`firmware/rosettamd/rosettamd.ino`](firmware/rosettamd/rosettamd.ino) in the Arduino IDE with the ESP32 board package installed.
+2. Install the libraries **MFRC522**, **Adafruit GFX** and **Adafruit SSD1306**.
+3. Set `WIFI_SSID`, `WIFI_PASSWORD` and replace `YOUR_COMPUTER_IP` with the LAN IP of the machine running Next.js.
+4. Run the dev server so the device can reach it: `npx next dev -p 3001 -H 0.0.0.0`.
+
+Pin assignments are at the top of the sketch.
 
 ## Project structure
 
@@ -122,6 +133,7 @@ components/
 ├── doctor/  patient/   # portal-specific client components
 └── ui/                 # shadcn/ui primitives
 lib/supabase/           # browser, server and service-role clients
+firmware/rosettamd/     # ESP32 Arduino sketch for the bedside unit
 database/migrations/    # ordered SQL schema + RLS policies
 proxy.ts                # auth session refresh + route protection
 public/recordings/      # uploaded audio (git-ignored)
