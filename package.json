@@ -5,7 +5,7 @@
   "packageManager": "npm@latest",
   "scripts": {
     "build": "next build",
-    "dev": "next dev",
+    "dev": "next dev -p 3001 -H 0.0.0.0",
     "lint": "eslint .",
     "start": "next start"
   },

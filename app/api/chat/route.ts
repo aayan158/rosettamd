@@ -1,5 +1,5 @@
 import { consumeStream, streamText, type UIMessage } from "ai"
-import { groq } from "@ai-sdk/groq"
+import { llm } from "@/lib/ai"
 import { getSupabaseServerClient } from "@/lib/supabase/server"
 
 export const maxDuration = 30
@@ -292,7 +292,7 @@ Remember: You are not a replacement for professional medical advice. Always enco
   const appointmentIdsForCallback = appointmentIds
 
   const result = streamText({
-    model: groq("llama-3.1-8b-instant"), // Using Groq - FREE tier with Llama 3.1 8B (fast & reliable)
+    model: llm,
     system: systemPrompt,
     messages: modelMessages,
     abortSignal: req.signal,

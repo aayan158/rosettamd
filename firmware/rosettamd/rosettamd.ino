@@ -14,12 +14,13 @@
 const char* WIFI_SSID = "YOUR_WIFI_SSID";                                 // Your phone's hotspot name
 const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";             // Your phone's hotspot password
 
-// ⚙️ UPDATE THIS WITH YOUR COMPUTER'S IP ON THE HOTSPOT NETWORK
-// Find it by checking Next.js terminal or running: ifconfig | grep "inet "
-// Common formats: 172.20.10.x (iPhone) or 192.168.43.x (Android)
-const char* BACKEND_URL = "http://YOUR_COMPUTER_IP:3001/api/session";
+// ⚙️ UPDATE THIS WITH THE LAN IP OF THE COMPUTER RUNNING NEXT.JS
+// Find it with: ifconfig | grep "inet "
+// Common formats: 172.20.10.x (iPhone hotspot) or 192.168.43.x (Android hotspot)
+const char* SERVER_HOST = "YOUR_COMPUTER_IP";
+const int   SERVER_PORT = 3001;
 
-const char* UPLOAD_URL = "http://YOUR_COMPUTER_IP:3001/api/upload";
+const String BACKEND_URL = String("http://") + SERVER_HOST + ":" + SERVER_PORT + "/api/session";
 
 /* ================== PINS ================== */
 #define OLED_SDA 21
@@ -769,7 +770,7 @@ bool uploadAudioFile() {
 
   WiFiClient client;
   
-  if (!client.connect("10.102.91.92", 3001)) {
+  if (!client.connect(SERVER_HOST, SERVER_PORT)) {
     Serial.println("❌ ERROR: Connection to server failed");
     file.close();
     Serial.println("===========================================");
@@ -778,7 +779,7 @@ bool uploadAudioFile() {
   Serial.println("✅ Connected to server");
 
   client.println("POST /api/upload HTTP/1.1");
-  client.println("Host: 10.102.91.92:3001");
+  client.println(String("Host: ") + SERVER_HOST + ":" + SERVER_PORT);
   client.println("Content-Type: audio/wav");
   client.println("X-Session-ID: " + sessionID);
   client.println("X-Patient-ID: " + patientID);

@@ -54,17 +54,8 @@ export async function POST(request: Request) {
     const patient = patients && patients.length > 0 ? patients[0] : null
 
     if (!patient) {
-      // Debug: Check what RFIDs exist in database (use service role to bypass RLS)
-      const { data: allPatients, error: debugError } = await supabase
-        .from("patients")
-        .select("id, full_name, rfid_wristband_id")
-        .not("rfid_wristband_id", "is", null)
-        .limit(10)
-      
       console.log("Patient not found for RFID:", normalizedRfid)
-      console.log("Debug query error:", debugError)
-      console.log("Available RFIDs in database:", allPatients?.map(p => ({ id: p.id, name: p.full_name, rfid: p.rfid_wristband_id })))
-      
+
       return NextResponse.json(
         {
           success: false,

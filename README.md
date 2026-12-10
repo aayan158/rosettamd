@@ -70,14 +70,17 @@ It talks to the web app over plain HTTP:
 | `GET /api/rfid/lookup?rfid=` | Dashboard | Find the patient linked to a card |
 | `POST /api/rfid/link` | Dashboard | Link a card to a patient (doctors only) |
 
-<!-- TODO: describe the Autodesk work here (e.g. which Autodesk tool, what was designed, renders/STLs) and add photos. -->
+### Designed in Autodesk Fusion 360
+
+The physical product was modeled end to end in **Autodesk Fusion 360**: the 3D-printed enclosure and the internal structure that holds the ESP32, RFID reader, microphone, OLED, SD card, button and buzzer in place. The parts were then 3D printed and assembled into the bedside unit. This hardware design won RosettaMD **Best Use of Autodesk** at CruzHacks 2026.
 
 ## Tech stack
 
 - **App:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, shadcn/ui + Radix
 - **Backend:** Supabase (Postgres, Auth, Row Level Security)
 - **AI:** Deepgram Nova-2 (speech-to-text), Llama 3.1 8B on Groq via the Vercel AI SDK (note generation and patient chat)
-- **Hardware:** ESP32 (Arduino), MFRC522 RFID, I2S mic, microSD, SSD1306 OLED, designed with Autodesk
+- **Hardware:** ESP32 (Arduino), MFRC522 RFID, I2S mic, microSD, SSD1306 OLED
+- **CAD:** Autodesk Fusion 360, 3D-printed enclosure
 
 ## Getting started
 
@@ -104,14 +107,14 @@ cp .env.example .env.local   # then fill in your keys
 npm run dev
 ```
 
-Open the URL Next.js prints, sign up as a doctor, add a patient, and link a wristband from **Patients → RFID**.
+Open [http://localhost:3001](http://localhost:3001), sign up as a doctor, add a patient, and link a wristband from **Patients → RFID**.
 
 ### Flashing the device
 
 1. Open [`firmware/rosettamd/rosettamd.ino`](firmware/rosettamd/rosettamd.ino) in the Arduino IDE with the ESP32 board package installed.
 2. Install the libraries **MFRC522**, **Adafruit GFX** and **Adafruit SSD1306**.
-3. Set `WIFI_SSID`, `WIFI_PASSWORD` and replace `YOUR_COMPUTER_IP` with the LAN IP of the machine running Next.js.
-4. Run the dev server so the device can reach it: `npx next dev -p 3001 -H 0.0.0.0`.
+3. Set `WIFI_SSID`, `WIFI_PASSWORD`, and `SERVER_HOST` (the LAN IP of the machine running Next.js).
+4. Run `npm run dev`. It listens on port 3001 on all network interfaces, so the device can reach it over Wi-Fi.
 
 Pin assignments are at the top of the sketch.
 

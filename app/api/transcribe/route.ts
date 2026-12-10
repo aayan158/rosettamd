@@ -4,7 +4,7 @@ import { getSupabaseServiceRoleClient } from "@/lib/supabase/server"
 import { readFile } from "fs/promises"
 import { join } from "path"
 import { streamText } from "ai"
-import { groq } from "@ai-sdk/groq"
+import { llm } from "@/lib/ai"
 
 // Deepgram types
 type DeepgramResponse = {
@@ -154,7 +154,7 @@ IMPORTANT:
   console.log("🤖 Calling Groq AI (Llama 3.1) to generate notes from transcript...")
 
   const result = await streamText({
-    model: groq("llama-3.1-8b-instant"), // Using Groq - FREE tier with Llama 3.1 8B (fast & reliable)
+    model: llm,
     system: systemPrompt,
     messages: [
       {

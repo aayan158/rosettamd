@@ -1,5 +1,5 @@
 import { streamText } from "ai"
-import { groq } from "@ai-sdk/groq"
+import { llm } from "@/lib/ai"
 import { getSupabaseServerClient } from "@/lib/supabase/server"
 
 export const maxDuration = 30
@@ -154,7 +154,7 @@ IMPORTANT: Return ONLY valid JSON, no additional text or markdown formatting.`
     }
 
     const result = await streamText({
-      model: groq("llama-3.1-8b-instant"), // Using Groq - FREE tier with Llama 3.1 8B (fast & reliable)
+      model: llm,
       system: systemPrompt,
       messages: [
         {
