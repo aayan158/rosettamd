@@ -18,6 +18,7 @@ yarn-error.log*
 
 # env files
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -30,3 +31,5 @@ next-env.d.ts
 /public/recordings/*.wav
 /public/recordings/*.mp3
 /public/recordings/*.m4a
+# macOS
+.DS_Store

@@ -1,127 +1,134 @@
-# RosettaMD - Clinical Documentation Platform
+<div align="center">
 
-A modern healthcare platform that streamlines clinical documentation, patient management, and medical record keeping for doctors and patients.
+# 🩺 RosettaMD
 
-## Features
+**Tap a wristband, talk to your patient, and get a SOAP note. Patients get records they can read and ask questions about.**
 
-### For Doctors
-- **Patient Management**: View and manage patient records, appointments, and clinical notes
-- **Clinical Notes**: Create, edit, and organize SOAP (Subjective, Objective, Assessment, Plan) notes
-- **AI-Powered Documentation**: Generate clinical notes automatically from visit details
-- **RFID Integration**: Link RFID cards to patients for quick check-in
-- **Audio Transcription**: Automatically transcribe audio recordings and generate notes
-- **Note Approval Workflow**: Review and approve notes before patients can view them
+🏆 **Best Use of Autodesk at [CruzHacks 2026](https://devpost.com/software/rosettamd)**
 
-### For Patients
-- **Medical Records**: View approved clinical notes and medical history
-- **Appointments**: Track upcoming and past appointments
-- **AI Assistant**: Ask questions about your health records and get AI-powered responses
-- **Secure Access**: View only approved notes and records
+[Devpost](https://devpost.com/software/rosettamd) · [How it works](#how-it-works) · [Run it locally](#getting-started)
 
-## Tech Stack
+</div>
 
-- **Framework**: Next.js 16 (App Router)
-- **Database**: Supabase (PostgreSQL)
-- **Authentication**: Supabase Auth
-- **AI/ML**: 
-  - Groq (for AI chat and note generation)
-  - Deepgram (for audio transcription)
-- **UI**: React, TypeScript, Tailwind CSS, Radix UI
-- **Hardware Integration**: ESP32 for RFID and audio recording
+---
 
-## Getting Started
+## The problem
+
+Doctors spend a large share of every visit typing instead of looking at the patient. Patients leave with notes full of jargon they can't decode. RosettaMD translates in both directions: conversation into clinical documentation for the doctor, and clinical documentation into plain language for the patient.
+
+## What it does
+
+| For doctors | For patients |
+| --- | --- |
+| **Hands-free capture.** Tap the patient's RFID wristband on the bedside device to start recording and tap again to stop. | **Readable records.** See every approved visit note with a plain-language summary. |
+| **Automatic SOAP notes.** The audio is transcribed and turned into a draft note with Subjective, Objective, Assessment and Plan sections. | **Ask about your care.** A chat assistant that answers questions using *your* approved records as context. |
+| **Review before release.** Drafts stay private until the doctor edits and approves them. | **Appointments.** Track upcoming and past visits. |
+| **Manual AI notes.** Type shorthand visit details and get a structured note back. | **Privacy by default.** Patients only ever see notes their doctor approved. |
+| **Patient and RFID management.** Register patients and link wristbands from the dashboard. | |
+
+## How it works
+
+```
+ ┌──────────────────────┐   1. tap wristband   ┌──────────────────────────────┐
+ │  ESP32 bedside unit  │ ───────────────────▶ │ POST /api/session  {START}   │
+ │  RFID reader + mic   │                      │  → RFID → patient lookup     │
+ │                      │   2. tap again       │  → recording_sessions row    │
+ │                      │ ───────────────────▶ │ POST /api/session  {STOP}    │
+ │                      │   3. stream .wav     │                              │
+ └──────────────────────┘ ───────────────────▶ │ POST /api/upload             │
+                                               └──────────────┬───────────────┘
+                                                              │ triggers
+                                               ┌──────────────▼───────────────┐
+                                               │ /api/transcribe              │
+                                               │  Deepgram Nova-2 → transcript│
+                                               │  Llama 3.1 (Groq) → SOAP note│
+                                               └──────────────┬───────────────┘
+                                                              │ draft note
+                         ┌────────────────────────────────────▼──────┐
+                         │ Doctor portal: review, edit, approve       │
+                         └────────────────────────────────────┬──────┘
+                                                              │ approved
+                         ┌────────────────────────────────────▼──────┐
+                         │ Patient portal: records + AI Q&A (/api/chat)│
+                         └───────────────────────────────────────────┘
+```
+
+Access control is enforced in the database with Supabase Row Level Security. Doctors see only their own patients, and patients see only their own *approved* notes.
+
+### Hardware
+
+The bedside unit is an **ESP32** with an **RFID reader** and a **microphone**. It talks to the web app over plain HTTP:
+
+| Endpoint | Sent by | Purpose |
+| --- | --- | --- |
+| `POST /api/session` | ESP32 | `{ "event": "START" \| "STOP", "session": "<id>", "patient": "<RFID UID>" }` |
+| `POST /api/upload` | ESP32 | Raw audio body with `X-Session-ID` and `X-Patient-ID` headers; kicks off transcription |
+| `GET /api/rfid/lookup?rfid=` | Dashboard | Find the patient linked to a card |
+| `POST /api/rfid/link` | Dashboard | Link a card to a patient (doctors only) |
+
+<!-- TODO: describe the Autodesk work here (e.g. which Autodesk tool, what was designed, renders/STLs) and add photos. -->
+
+## Tech stack
+
+- **App:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, shadcn/ui + Radix
+- **Backend:** Supabase (Postgres, Auth, Row Level Security)
+- **AI:** Deepgram Nova-2 (speech-to-text), Llama 3.1 8B on Groq via the Vercel AI SDK (note generation and patient chat)
+- **Hardware:** ESP32, RFID reader, microphone, designed with Autodesk
+
+## Getting started
 
 ### Prerequisites
 
-- Node.js 18+ and npm/pnpm
-- Supabase account and project
-- Deepgram API key
-- Groq API key
+- Node.js 20+
+- A [Supabase](https://supabase.com) project
+- API keys for [Deepgram](https://deepgram.com) and [Groq](https://groq.com)
 
-### Installation
+### Setup
 
-1. Clone the repository:
 ```bash
-git clone <repository-url>
-cd cruz26-real
-```
-
-2. Install dependencies:
-```bash
+git clone <repo-url> rosettamd
+cd rosettamd
 npm install
-# or
-pnpm install
+cp .env.example .env.local   # then fill in your keys
 ```
 
-3. Set up environment variables:
-Create a `.env.local` file with:
-```env
-NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
-SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
-DEEPGRAM_API_KEY=your_deepgram_api_key
-GROQ_API_KEY=your_groq_api_key
-```
+**Database:** in the Supabase SQL editor, run every file in [`database/migrations/`](database/migrations/) in numeric order (`001` → `014`). `002_seed_data.sql` adds sample data.
 
-4. Set up the database:
-Run the SQL scripts in the `scripts/` directory in order:
-- `001_create_tables.sql`
-- `002_seed_data.sql`
-- `003_create_triggers.sql`
-- ... (and so on)
+**Run:**
 
-5. Run the development server:
 ```bash
 npm run dev
-# or
-pnpm dev
 ```
 
-6. Open [http://localhost:3000](http://localhost:3000) in your browser.
+Open the URL Next.js prints, sign up as a doctor, add a patient, and link a wristband from **Patients → RFID**.
 
-## Project Structure
+> The ESP32 must be able to reach the dev server over the network, so start Next with `-H 0.0.0.0` (or your LAN IP) and point the device firmware at that address.
+
+## Project structure
 
 ```
-├── app/                    # Next.js app router pages
-│   ├── api/               # API routes
-│   ├── auth/              # Authentication pages
-│   ├── doctor/            # Doctor portal pages
-│   └── patient/           # Patient portal pages
-├── components/             # React components
-│   ├── doctor/            # Doctor-specific components
-│   ├── patient/          # Patient-specific components
-│   └── ui/               # Reusable UI components
-├── lib/                   # Utility functions and clients
-│   └── supabase/         # Supabase client setup
-├── scripts/               # Database migration scripts
-└── public/                # Static assets
+app/
+├── api/
+│   ├── session/        # ESP32 START/STOP recording events
+│   ├── upload/         # ESP32 audio upload
+│   ├── transcribe/     # Deepgram → Groq → draft SOAP note
+│   ├── rfid/           # link / lookup wristbands
+│   ├── doctor/         # AI note generation, approve/delete notes
+│   └── chat/           # patient AI assistant
+├── auth/               # login, signup, Supabase callback
+├── doctor/             # doctor portal (patients, appointments, notes)
+└── patient/            # patient portal (records, appointments, ask)
+components/
+├── doctor/  patient/   # portal-specific client components
+└── ui/                 # shadcn/ui primitives
+lib/supabase/           # browser, server and service-role clients
+database/migrations/    # ordered SQL schema + RLS policies
+proxy.ts                # auth session refresh + route protection
+public/recordings/      # uploaded audio (git-ignored)
 ```
 
-## Key Features
+## Built at CruzHacks 2026
 
-### RFID Integration
-- Link RFID cards to patients for quick check-in
-- ESP32 hardware integration for RFID scanning and audio recording
+RosettaMD was built at CruzHacks 2026 at UC Santa Cruz and won **Best Use of Autodesk**.
 
-### Audio Transcription
-- Record audio during patient visits
-- Automatic transcription using Deepgram
-- AI-powered note generation from transcriptions
-
-### AI Assistant
-- Patient-facing AI assistant with access to medical records
-- Doctor-facing AI note generation tool
-- Context-aware responses based on patient history
-
-### Clinical Notes
-- SOAP note format (Subjective, Objective, Assessment, Plan)
-- Draft and approved note workflow
-- Edit and delete capabilities for doctors
-
-## License
-
-[Add your license here]
-
-## Contributing
-
-[Add contribution guidelines if applicable]
+> ⚠️ This is a hackathon prototype, not a medical device. It has not been evaluated for HIPAA compliance and should not be used with real patient data.
